@@ -411,3 +411,9 @@ OpenCC 表在 `E:\worksub2\opencc\`；合并后的 JSON 在 `E:\worksub2\hkjc_al
   （如 `Los Angeles`：IRE=南加名城、JPN=洛杉磯）。
 - 只改页面文本节点，不改数据；不联网、不抓取、不发送任何数据。
 - 关闭开关会还原文本，但不会回滚关闭后新加载的内容。
+
+## 许可证
+
+本项目代码以 **GNU General Public License v3.0（GPL-3.0）** 发布，详见仓库根目录的 [LICENSE](../LICENSE)。
+
+词典数据中的 HKJC 官方中文译名、赛事名和赛马资料来自 HKJC 公开页面，相关权利归原权利人所有。GPL-3.0 仅适用于本项目代码，不代表 HKJC 对本项目或词典数据的授权，也不改变这些数据的权利归属。
