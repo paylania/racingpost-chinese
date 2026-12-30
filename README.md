@@ -16,11 +16,11 @@
 
 ## 快速开始（chrome）
 
-1.打开 管理拓展程序 chrome://extensions/
-2.打开右上角 开发者模式
-3.点击「加载未打包的拓展程序」
-4.选择解压后的 `rp-hk-extension/` 文件夹
-5.打开 [racingpost.com](https://www.racingpost.com/)，点击工具栏扩展图标调整功能
+1. 打开 `chrome://extensions/`
+2. 打开右上角「开发者模式」
+3. 点击「加载未打包的扩展程序」
+4. 选择解压后的 `rp-hk-extension/` 文件夹
+5. 打开 [racingpost.com](https://www.racingpost.com/)，点击工具栏扩展图标调整功能
 
 > 详细功能、诊断、还原清理、词典来源和已知限制见 [rp-hk-extension/README.md](rp-hk-extension/README.md)。
 
