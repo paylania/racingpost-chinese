@@ -1,0 +1,10 @@
+{
+  "name": "rp-hk-extension-tests",
+  "private": true,
+  "scripts": {
+    "test": "node test_content_run.js && node test_logout.js && node test_login_always.js && node test_terms_only.js && node test_fixtures.js && node test_diagnostics.js && node validate_build.js"
+  },
+  "dependencies": {
+    "domino": "2.1.9"
+  }
+}

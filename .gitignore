@@ -1,0 +1,9 @@
+node_modules/
+__pycache__/
+*.pyc
+.pylibs/
+.chrome-tmp/
+.edge-tmp/
+.env
+*.log
+.DS_Store

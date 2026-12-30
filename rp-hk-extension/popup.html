@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="zh-HK">
+<head>
+  <meta charset="utf-8" />
+  <style>
+    body { width: 240px; margin: 0; padding: 14px 16px; font: 13px/1.5 system-ui, "Microsoft YaHei", sans-serif; color: #1a1a1a; }
+    h1 { font-size: 14px; margin: 0 0 8px; }
+    h1 img { width: 20px; height: 20px; vertical-align: -4px; margin-right: 6px; border-radius: 4px; }
+    label.chk { display: flex; align-items: flex-start; gap: 8px; font-weight: 600; cursor: pointer; }
+    input[type=checkbox] { width: 16px; height: 16px; flex: 0 0 16px; margin-top: 2px; }
+    .row { display: flex; align-items: center; gap: 8px; margin-top: 10px; }
+    .row.sub { margin-left: 24px; margin-top: 4px; }
+    .chk.sub { margin: 4px 0 0 24px; font-weight: 400; }
+    .chk.disabled { opacity: .5; }
+    select { font: inherit; padding: 2px 4px; }
+    select:disabled { opacity: .5; }
+  </style>
+</head>
+<body>
+  <h1><img src="icons/icon32.png" alt="" />Racing Post 港译</h1>
+  <label class="chk"><input type="checkbox" id="translate" /> 翻译（马名 / 骑手 / 赛事 / 界面）</label>
+  <div class="row sub">
+    <span>显示：</span>
+    <select id="lang">
+      <option value="zh-CN">简体中文</option>
+      <option value="zh-HK">繁體中文</option>
+    </select>
+  </div>
+  <label class="chk" style="margin-top:10px;font-weight:400"><input type="checkbox" id="tz8" /> 时间 +8（东八区）</label>
+  <label class="chk" style="margin-top:10px;font-weight:400"><input type="checkbox" id="hideAds" /> 净化页面（广告 / 推广 / 新闻区 / 页脚 / 搜索）</label>
+  <label class="chk" style="margin-top:10px;font-weight:400"><input type="checkbox" id="loginToast" /> 登录掉线提示</label>
+  <label class="chk sub"><input type="checkbox" id="loginAlways" /> 打开页面时未登录也提示</label>
+  <button id="copyMissed" style="display:none;margin-top:6px">复制未翻译人名</button>
+  <button id="copyDiag" style="display:none;margin-top:6px;margin-left:6px">复制诊断 JSON</button>
+  <script src="popup.js"></script>
+</body>
+</html>
