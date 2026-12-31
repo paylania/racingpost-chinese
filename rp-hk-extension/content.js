@@ -6,6 +6,7 @@
   let byLower = new Map();
   let RE = /(?!)/g;
   let raceMap = new Map();
+  let searchIndex = null;
   let personByKey = new Map();
   let surnames = [];
   let PERSON_RE = null;
@@ -82,6 +83,7 @@
   function buildIndex(raw) {
     entries = [];
     raceEntries = [];
+    searchIndex = null;
     for (const group of Object.values(raw || {})) {
       if (!group || typeof group !== "object") continue;
       for (const [type, map] of Object.entries(group)) {
@@ -323,7 +325,8 @@
       if (a) {
         const tid = a.getAttribute ? (a.getAttribute("data-testid") || "") : "";
         const href = a.getAttribute ? (a.getAttribute("href") || "") : "";
-        if (/horse/i.test(tid) || /\/profile\/horse(?:\/|$)/i.test(href)) h = "horse";
+        if (/finisher/i.test(tid)) h = "horse";
+        else if (/horse/i.test(tid) || /\/profile\/horse(?:\/|$)/i.test(href)) h = "horse";
         else if (/jockey/i.test(tid) || /\/profile\/jockey(?:\/|$)/i.test(href)) h = "jockey";
         else if (/trainer/i.test(tid) || /\/profile\/trainer(?:\/|$)/i.test(href)) h = "trainer";
       }
@@ -516,7 +519,7 @@
   function isRaceTimeNode(el) {
     if (!el || !el.closest) return false;
     if (raceTimeCache.has(el)) return raceTimeCache.get(el);
-    const v = !!el.closest('[data-testid*="RaceTime"], [data-testid*="StartTime"], [data-testid*="MeetingTime"], [data-testid*="RaceDetails"], [data-testid*="RaceHeader"], [data-sentry-element="S.CourseTimeWrapper"], [data-sentry-source-file="CourseTime.tsx"]');
+    const v = !!el.closest('[data-testid*="RaceTime"], [data-testid*="StartTime"], [data-testid*="MeetingTime"], [data-testid*="RaceDetails"], [data-testid*="RaceHeader"], [data-testid^="Container__ProfileEntry__"], [data-testid="Container__ProfileEntryHeading"], [data-sentry-element="S.CourseTimeWrapper"], [data-sentry-source-file="CourseTime.tsx"]');
     raceTimeCache.set(el, v);
     return v;
   }
@@ -729,7 +732,8 @@
         const after = whole.slice(offset + m.length);
         const prev = before.match(/([A-Za-z][A-Za-z'’.-]*)\s*$/);
         const next = after.match(/^\s*([A-Za-z][A-Za-z'’.-]*)/);
-        if (prev && /^[A-Z]/.test(prev[1]) && !isTitle(prev[1])) { setDiagTranslateReason("context-protection"); return m; }
+        const isMargin = (w) => /^(?:L|nk|hd|shd|nse|nose|short)$/i.test(w);
+        if (prev && /^[A-Z]/.test(prev[1]) && !isTitle(prev[1]) && !isMargin(prev[1])) { setDiagTranslateReason("context-protection"); return m; }
         if (next && /^[A-Z]/.test(next[1]) && !isTitle(next[1]) &&
             !COUNTRY_CODES.has(next[1].toUpperCase())) { setDiagTranslateReason("context-protection"); return m; }
       }
@@ -1697,10 +1701,10 @@ a[href*="betway.com" i], a[href*="toeally" i], a[href*="tote.co.uk" i],
     if (p == null) p = pathNow();
     return p === "" || p === "/" || /^\/(?:racecards|results|profile|statistics)(?:\/|$)/i.test(p);
   }
-  function ensureFullDict(cb) {
+  function ensureFullDict(cb, force) {
     if (fullLoaded) { if (cb) cb(); return; }
     if (fullLoading) { if (cb) fullWaiters.push(cb); return; }
-    if (!needsFullDict()) { if (cb) cb(); return; }
+    if (!force && !needsFullDict()) { if (cb) cb(); return; }
     fullLoading = true;
     const done = () => {
       fullLoading = false;
@@ -1719,6 +1723,221 @@ a[href*="betway.com" i], a[href*="toeally" i], a[href*="tote.co.uk" i],
         .then(done);
     } catch (e) { done(); }
   }
+  // ---- 中文搜索建议：输入中文时，用反向词典把中文名对应到英文名 ----
+  const SEARCH_TYPE_LABEL = { horse: "马", jockey: "骑师", trainer: "练马师" };
+  let searchPanel = null;
+  let searchPanelInput = null;
+  let searchRows = [];
+  let searchComposing = false;
+  let searchListenersAdded = false;
+
+  function isSiteSearchInput(el) {
+    if (!el || el.tagName !== "INPUT") return false;
+    const type = (el.getAttribute("type") || "").toLowerCase();
+    if (type === "search") return true;
+    const label = (el.getAttribute("placeholder") || "") + " " + (el.getAttribute("aria-label") || "");
+    if (/search|horses?|jockeys?|trainers?|搜索|马匹|骑师|练马师/i.test(label)) return true;
+    const form = el.closest && el.closest("form");
+    if (form && /search/i.test((form.getAttribute("role") || "") + " " + (form.className || "") + " " + (form.id || ""))) return true;
+    return false;
+  }
+
+  function getChineseSearchIndex() {
+    if (searchIndex) return searchIndex;
+    const seen = new Set();
+    searchIndex = [];
+    for (const e of entries) {
+      if (!SEARCH_TYPE_LABEL[e.type]) continue;
+      const key = e.type + "|" + String(e.en).toLowerCase();
+      if (seen.has(key)) continue;
+      seen.add(key);
+      searchIndex.push(e);
+    }
+    return searchIndex;
+  }
+
+  function findChineseSearch(q) {
+    const needle = String(q || "").trim().toLowerCase();
+    if (!needle) return [];
+    const out = [];
+    for (const e of getChineseSearchIndex()) {
+      let score = 99;
+      for (const name of [e.cn, e.hk]) {
+        if (!name) continue;
+        const s = String(name).toLowerCase();
+        if (s === needle) score = Math.min(score, 0);
+        else if (s.startsWith(needle)) score = Math.min(score, 1);
+        else if (s.includes(needle)) score = Math.min(score, 2);
+      }
+      if (score < 99) {
+        out.push({
+          en: e.en,
+          type: e.type,
+          zh: lang === "zh-HK" ? (e.hk || e.cn) : (e.cn || e.hk),
+          score,
+        });
+      }
+    }
+    out.sort((a, b) => a.score - b.score || a.zh.length - b.zh.length || a.en.localeCompare(b.en));
+    return out.slice(0, 12);
+  }
+
+  function hideChineseSearch() {
+    if (searchPanel && searchPanel.parentNode) searchPanel.parentNode.removeChild(searchPanel);
+    searchPanel = null;
+    searchPanelInput = null;
+    searchRows = [];
+  }
+
+  function placeChineseSearch(input) {
+    if (!searchPanel || !input || !input.getBoundingClientRect) return;
+    try {
+      const r = input.getBoundingClientRect();
+      const vw = window.innerWidth || 1200;
+      const width = Math.min(Math.max(r.width, 340), Math.max(200, vw - 16));
+      const left = Math.max(8, Math.min(r.left, vw - width - 8));
+      searchPanel.style.left = left + "px";
+      searchPanel.style.top = Math.max(8, r.bottom + 6) + "px";
+      searchPanel.style.width = width + "px";
+    } catch (e) {}
+  }
+
+  function showChineseSearch(input, rows) {
+    if (!document.body) return;
+    hideChineseSearch();
+    const panel = document.createElement("div");
+    panel.id = "rphk-cn-search";
+    panel.className = "rphk-ignore";
+    panel.setAttribute("role", "listbox");
+    panel.style.cssText = [
+      "position:fixed", "z-index:2147483647", "max-height:360px", "overflow:auto",
+      "background:#fff", "color:#111", "border:1px solid #d5d5d5", "border-radius:8px",
+      "box-shadow:0 8px 28px rgba(0,0,0,.22)", "box-sizing:border-box", "display:block",
+      "font-family:system-ui,-apple-system,'Segoe UI',Roboto,Arial,sans-serif",
+      "text-align:left",
+    ].join(";");
+    const title = document.createElement("div");
+    title.textContent = "中文搜索 · 选择要搜索的马 / 骑师 / 练马师";
+    title.style.cssText = "padding:7px 12px;border-bottom:1px solid #eee;color:#666;font-size:11px;line-height:1.4;";
+    panel.appendChild(title);
+    if (!rows.length) {
+      const empty = document.createElement("div");
+      empty.textContent = "没有匹配的中文名";
+      empty.style.cssText = "padding:10px 12px;color:#777;font-size:12px;";
+      panel.appendChild(empty);
+    } else {
+      for (const row of rows) {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.setAttribute("role", "option");
+        btn.style.cssText = [
+          "display:flex", "align-items:baseline", "gap:8px", "width:100%",
+          "padding:8px 12px", "border:0", "border-bottom:1px solid #f2f2f2",
+          "background:#fff", "color:#111", "cursor:pointer", "text-align:left",
+          "font:13px/1.35 system-ui,-apple-system,'Segoe UI',Roboto,Arial,sans-serif",
+        ].join(";");
+        const zh = document.createElement("span");
+        zh.textContent = row.zh;
+        zh.style.cssText = "font-weight:600;color:#111;";
+        const meta = document.createElement("span");
+        meta.textContent = SEARCH_TYPE_LABEL[row.type] + " · " + row.en;
+        meta.style.cssText = "color:#777;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;";
+        btn.appendChild(zh);
+        btn.appendChild(meta);
+        btn.addEventListener("mousedown", (e) => e.preventDefault());
+        btn.addEventListener("mouseenter", () => { btn.style.background = "#f4f6f8"; });
+        btn.addEventListener("mouseleave", () => { btn.style.background = "#fff"; });
+        btn.addEventListener("click", () => chooseChineseSearch(input, row.en));
+        panel.appendChild(btn);
+      }
+    }
+    document.body.appendChild(panel);
+    searchPanel = panel;
+    searchPanelInput = input;
+    searchRows = rows;
+    placeChineseSearch(input);
+  }
+
+  function handleChineseSearchInput(input) {
+    const q = String(input.value || "").trim();
+    if (!/[\u3400-\u9fff\uf900-\ufaff]/.test(q)) {
+      hideChineseSearch();
+      return;
+    }
+    if (!fullLoaded) hideChineseSearch();
+    ensureFullDict(() => {
+      if (!document.body || !document.body.contains(input)) return;
+      if (String(input.value || "").trim() !== q) return;
+      showChineseSearch(input, findChineseSearch(q));
+    }, true);
+  }
+
+  function chooseChineseSearch(input, en) {
+    hideChineseSearch();
+    try {
+      const desc = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value");
+      if (desc && desc.set) desc.set.call(input, en);
+      else input.value = en;
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+      input.dispatchEvent(new Event("change", { bubbles: true }));
+      input.focus();
+    } catch (e) {
+      return;
+    }
+    setTimeout(() => {
+      try {
+        const form = input.form || (input.closest && input.closest("form"));
+        if (form && typeof form.requestSubmit === "function") {
+          form.requestSubmit();
+          return;
+        }
+        const ev = new KeyboardEvent("keydown", {
+          key: "Enter", code: "Enter", keyCode: 13, which: 13, bubbles: true, cancelable: true,
+        });
+        input.dispatchEvent(ev);
+      } catch (e) {}
+    }, 120);
+  }
+
+  function initChineseSearch() {
+    if (searchListenersAdded || !document.addEventListener) return;
+    searchListenersAdded = true;
+    document.addEventListener("compositionstart", (e) => {
+      if (isSiteSearchInput(e.target)) searchComposing = true;
+    }, true);
+    document.addEventListener("compositionend", (e) => {
+      if (!isSiteSearchInput(e.target)) return;
+      searchComposing = false;
+      handleChineseSearchInput(e.target);
+    }, true);
+    document.addEventListener("input", (e) => {
+      if (!isSiteSearchInput(e.target) || searchComposing) return;
+      handleChineseSearchInput(e.target);
+    }, true);
+    document.addEventListener("keydown", (e) => {
+      if (!isSiteSearchInput(e.target)) return;
+      if (e.key === "Escape") {
+        hideChineseSearch();
+        return;
+      }
+      if (e.key === "Enter" && searchPanel && searchPanelInput === e.target && searchRows.length) {
+        e.preventDefault();
+        e.stopPropagation();
+        chooseChineseSearch(e.target, searchRows[0].en);
+      }
+    }, true);
+    document.addEventListener("mousedown", (e) => {
+      if (searchPanel && !searchPanel.contains(e.target) && e.target !== searchPanelInput) hideChineseSearch();
+    }, true);
+    if (!window.addEventListener) return;
+    window.addEventListener("scroll", () => {
+      if (searchPanel && searchPanelInput) placeChineseSearch(searchPanelInput);
+    }, true);
+    window.addEventListener("resize", () => {
+      if (searchPanel && searchPanelInput) placeChineseSearch(searchPanelInput);
+    });
+  }
+
   let lastPath = pathNow();
   function maybeLoadFullForPath() {
     const p = pathNow();
@@ -1762,6 +1981,8 @@ a[href*="betway.com" i], a[href*="toeally" i], a[href*="tote.co.uk" i],
       });
     }
   } catch (e) {}
+
+  initChineseSearch();
 
   chrome.storage.onChanged.addListener((changes, area) => {
     if (area !== "sync") return;

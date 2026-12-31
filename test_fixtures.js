@@ -252,5 +252,36 @@ const ctd = ct.win.document;
 check(ctd.querySelectorAll('a[href*="935050"]')[0].textContent === "23:20", "racecard course strip time +8");
 check(ctd.querySelectorAll('a[href*="935053"]')[0].textContent === "23:55", "racecard course strip second time +8");
 
+// ---------------- jockey booked rides profile entries fixture ----------------
+const pe = loadFixture("profile_entries.html", {
+  pathname: "/profile/jockey/77767/billy-loughnane/booked-rides/",
+  settings: { loginToast: false },
+});
+const ped = pe.win.document;
+check(ped.querySelector('[data-testid="Container__ProfileEntryHeading"]').textContent.includes("23:55"), "profile booked rides time +8");
+check(!ped.querySelector('[data-testid="Container__ProfileEntryHeading"]').textContent.includes("15:55"), "profile booked rides original time replaced");
+
+// ---------------- Chinese search fixture ----------------
+const cs = loadFixture("search_box.html", {
+  pathname: "/racecards/1353/newcastle-aw/2026-12-30/935050",
+  settings: { loginToast: false },
+});
+const csd = cs.win.document;
+const csInput = csd.getElementById("site-search");
+csInput.value = "金鎗";
+csInput.dispatchEvent(new cs.win.Event("input", { bubbles: true }));
+const csPanel = csd.getElementById("rphk-cn-search");
+check(!!csPanel && csPanel.textContent.includes("金鎗六十"), "Chinese search panel finds Golden Sixty");
+check(csPanel.textContent.includes("马 · GOLDEN SIXTY"), "Chinese search panel shows type and English name");
+
+// ---------------- finisher horse name fixture ----------------
+const fn = loadFixture("finisher.html", {
+  pathname: "/profile/horse/9655914/huwa-baree/form/",
+  settings: { loginToast: false },
+});
+const fnd = fn.win.document;
+check(fnd.querySelector('[data-testid="Link__933977__Finisher"]').textContent.includes("光华帝"), "finisher horse name translated with margin prefix");
+check(!fnd.querySelector('[data-testid="Link__933977__Finisher"]').textContent.includes("金朗宁"), "finisher horse name not translated as jockey name");
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
